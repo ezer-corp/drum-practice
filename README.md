@@ -14,6 +14,8 @@
 | `js/engine.js` | 곡 시각을 따라가는 메트로놈 |
 | `js/player.js` | 유튜브, 음원 파일 재생 |
 | `js/kit.js` | 드럼 세트 화면과 박자 판정, 녹음 |
+| `js/conti.js`, `js/match.js` | 콘티(악보, 순서 글)를 읽어 곡 순서 정하기 |
+| `vendor/ocr/` | 한국어 글자 인식(tesseract.js, Apache 2.0). 콘티를 처음 읽을 때만 받음 |
 | `sounds/` | 드럼 소리. [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums)(CC0) 녹음을 `tools/build_drums.mjs`로 다듬음 |
 | `js/sheet.js` | 악보와 메모 |
 | `js/store.js` | 기기 안 저장, 백업 |

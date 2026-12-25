@@ -4,12 +4,13 @@
 import fs from 'node:fs';
 import { analyze } from '../js/analyze.js';
 import { readWav } from './wav.js';
+const alias = Object.fromEntries((fs.existsSync(new URL('../data/songs.json', import.meta.url)) ? JSON.parse(fs.readFileSync(new URL('../data/songs.json', import.meta.url))) : []).map(s => [s.yt, s.alias])); // 악보에 적힌 다른 제목은 손으로 적으므로 이어받는다
 const [dir, ...files] = process.argv.slice(2), out = [], seen = new Set();
 for (const f of files) {
   const d = JSON.parse(fs.readFileSync(f)), date = d.event.date;
   for (const s of d.songs) {
     if (seen.has(s.yt)) continue; seen.add(s.yt);
-    const meter = s.meter, per = parseInt(meter), p = `${dir}/${s.yt}.wav`, row = { yt: s.yt, title: s.title, sub: s.sub || '', key: s.key, meter, bpm: s.bpm, sure: s.confidence, date };
+    const meter = s.meter, per = parseInt(meter), p = `${dir}/${s.yt}.wav`, row = { yt: s.yt, title: s.title, sub: s.sub || '', key: s.key, meter, bpm: s.bpm, sure: s.confidence, date }; if (alias[s.yt]) row.alias = alias[s.yt];
     let note = '음원 없음';
     if (fs.existsSync(p)) {
       const { x, sr } = readWav(p, s.audio_limit), g = s.grid_bpm || s.bpm, halve = g / s.bpm > 1.5;

@@ -22,8 +22,8 @@
     <button class="link" type="button" id="addFile">음원 파일로 추가</button>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden>
   </form>
-  <section aria-labelledby="mineH"><div class="hrow"><h2 id="mineH">내 곡</h2><button class="link" id="sortMine" type="button" aria-pressed="false">순서 바꾸기</button></div><ul id="mine" class="songs"></ul></section>
-  <section aria-labelledby="libH"><div class="hrow"><h2 id="libH">박자를 맞춰 둔 예배 곡</h2><button class="link" id="sortLib" type="button" aria-pressed="false">순서 바꾸기</button></div><ul id="lib" class="songs"></ul></section>
+  <section aria-labelledby="mineH"><div class="hrow"><h2 id="mineH">내 곡</h2><span><button class="link" id="contiBtn" type="button">콘티로 정렬</button><button class="link" id="sortMine" type="button" aria-pressed="false">편집</button></span></div><ul id="mine" class="songs"></ul></section>
+  <section aria-labelledby="libH"><div class="hrow"><h2 id="libH">박자를 맞춰 둔 예배 곡</h2><button class="link" id="sortLib" type="button" aria-pressed="false">편집</button></div><ul id="lib" class="songs"></ul><button class="link" id="unhide" type="button" hidden></button></section>
 </main>
 
 <main id="practice" hidden>
@@ -81,6 +81,10 @@
 <dialog id="info" aria-labelledby="infoH"><form method="dialog"><h2 id="infoH">곡 정보</h2><label>곡 제목<input id="iTitle" maxlength="80"></label><label>메모<textarea id="iMemo" rows="4" maxlength="1000" placeholder="예: 후렴 직전 필인, 끝은 인도자 신호"></textarea></label><div class="acts"><button class="main" value="ok">저장</button><button value="no">닫기</button></div><button class="link danger" value="del" id="iDel">이 곡 삭제</button></form></dialog>
 <dialog id="memo" aria-labelledby="memoH"><form method="dialog"><h2 id="memoH">악보에 글자 넣기</h2><label>내용<input id="mText" maxlength="60"></label><div class="chips" id="mChips"></div><div class="acts"><button class="main" value="ok">넣기</button><button value="no">닫기</button></div><button class="link danger" value="del" id="mDel">이 글자 지우기</button></form></dialog>
 <dialog id="pick" aria-labelledby="pickH"><h2 id="pickH">이 곡의 악보 쪽을 골라 주세요</h2><div id="thumbs"></div><div class="acts"><button class="main" id="pickOk" type="button">고른 쪽 넣기</button><button data-close type="button">닫기</button></div></dialog>
+<dialog id="conti" aria-labelledby="contiH"><h2 id="contiH">콘티로 정렬</h2>
+  <div id="ct1"><p>콘티 악보를 올리면 제목을 읽어 그 순서대로 내 곡을 정렬합니다.</p><button class="main" id="ctPick" type="button">악보 고르기 (PDF, 사진)</button><input type="file" id="ctFile" accept="application/pdf,image/*" multiple hidden><p class="hint">악보는 이 기기 안에서만 읽고 밖으로 보내지 않습니다.</p><form id="ctText"><label>곡 순서를 글로 붙여 넣어도 됩니다<textarea id="ctArea" rows="4" placeholder="1 주의 보혈(A)&#10;2 십자가의 피(Bb)"></textarea></label><button type="submit">글로 정렬</button></form><p class="msg" id="ctMsg" role="alert"></p><button data-close type="button">닫기</button></div>
+  <div id="ct2" hidden><p id="ctNow" role="status"></p><ol id="ctRows"></ol><label class="check" id="ctSheet"><input type="checkbox" id="ctAttach" checked>악보도 각 곡에 넣기 (악보가 이미 있는 곡은 그대로)</label><div class="acts"><button class="main" id="ctOk" type="button">이 순서로 정렬</button><button data-close type="button">닫기</button></div></div>
+</dialog>
 <dialog id="settings" aria-labelledby="setH"><h2 id="setH">설정</h2><label for="lat">이 기기의 클릭 시간 맞추기 <output id="latOut"></output></label><input id="lat" type="range" min="-150" max="350" step="5"><p class="hint">블루투스 이어폰처럼 클릭이 늘 늦게 들리면 오른쪽으로, 늘 빨리 들리면 왼쪽으로 옮깁니다. 모든 곡에 적용됩니다.</p><h3>드럼 소리 지연</h3><p class="hint" id="lag"></p><label class="check"><input type="checkbox" id="safe">소리가 지직거리면 켜기 (조금 늦어집니다)</label><h3>백업</h3><p class="hint">곡 설정과 악보, 메모는 이 기기에만 저장됩니다. 음원 파일은 백업에 들어가지 않습니다.</p><div class="acts"><button id="save" type="button">백업 파일 받기</button><button id="load" type="button">백업 불러오기</button></div><input type="file" id="loadFile" accept="application/json,.json" hidden><p class="msg" id="setMsg" role="status"></p><div class="acts"><button class="main" data-close type="button">닫기</button></div></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>

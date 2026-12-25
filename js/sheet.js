@@ -4,6 +4,17 @@ const $ = s => document.querySelector(s), PDF = new URL('../vendor/pdfjs/', impo
 const COLORS = [['빨강', '#d92b1c'], ['파랑', '#1457c8'], ['초록', '#0b7a43'], ['검정', '#17211f']], ZOOMS = [1, 1.5, 2];
 const CHIPS = ['크래시', '필인', '작게', '크게', '킥만', '하이햇', '라이드', '림', '쉬기', '멈춤', '×2'];
 
+export async function openPdf(f) {
+  const lib = await import(PDF + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = PDF + 'pdf.worker.min.mjs';
+  const doc = await lib.getDocument({ data: await f.arrayBuffer(), cMapUrl: PDF + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDF + 'standard_fonts/', isEvalSupported: false }).promise;
+  const paint = async (n, w) => { const pg = await doc.getPage(n), v = pg.getViewport({ scale: w / pg.getViewport({ scale: 1 }).width }), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height); await pg.render({ canvasContext: cv.getContext('2d'), viewport: v, intent: 'print' }).promise; return cv; }; // print는 화면 갱신을 기다리지 않아 빠르다
+  return { doc, paint, pages: doc.numPages, close: () => doc.destroy() };
+}
+export async function imageCanvas(f, max = 1800) {
+  const u = URL.createObjectURL(f), img = new Image(); img.src = u;
+  try { await img.decode(); const k = Math.min(1, max / img.naturalWidth, 3200 / img.naturalHeight), cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); return cv; } finally { URL.revokeObjectURL(u); }
+}
+
 export class Sheet {
   constructor(toast) { this.toast = toast; this.tool = 'move'; this.color = COLORS[0][1]; this.zoom = 0; this.pages = []; this.hist = []; this.ptr = new Map();
     this.root = $('#sheet'); this.box = $('#pages');
@@ -71,19 +82,18 @@ export class Sheet {
     $('#mText').value = old?.s || ''; $('#mDel').hidden = !old; $('#memoH').textContent = old ? '글자 고치기' : '악보에 글자 넣기'; d.returnValue = ''; d.showModal();
     d.onclose = () => { const s = $('#mText').value.trim(); if (d.returnValue === 'del' && old) { this.snap(p); p.items.splice(p.items.indexOf(old), 1); this.save(p); } else if (d.returnValue === 'ok' && s) { this.snap(p); if (old) { old.s = s; old.c = this.color; } else p.items.push({ t: 'text', x, y, s, c: this.color }); this.save(p); } };
   }
-  async addCanvas(cv, song) { const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .86)); const p = { id: db.uid(), song, order: Date.now() + Math.random(), w: cv.width, h: cv.height, blob, items: [] }; await db.put('pages', p); if (this.song === song) this.pages.push(p); cv.width = 0; }
+  async addCanvas(cv, song) { await this.addPage({ blob: await new Promise(r => cv.toBlob(r, 'image/jpeg', .86)), w: cv.width, h: cv.height }, song); cv.width = 0; }
+  async addPage(page, song) { const p = { ...page, id: db.uid(), song, order: this.seq = Math.max(Date.now(), (this.seq || 0) + 1), items: [] }; await db.put('pages', p); if (this.song === song) this.pages.push(p); }
   async import(files) {
     const song = this.song; navigator.storage?.persist?.().catch(() => {});
     for (const f of files) {
       if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { await this.importPdf(f, song); continue; }
-      const u = URL.createObjectURL(f), img = new Image(); img.src = u; try { await img.decode(); const k = Math.min(1, 1800 / img.naturalWidth, 3200 / img.naturalHeight), cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); await this.addCanvas(cv, song); } finally { URL.revokeObjectURL(u); }
+      await this.addCanvas(await imageCanvas(f), song);
     }
     if (this.song === song) this.render();
   }
   async importPdf(f, song) {
-    this.toast('PDF를 여는 중입니다'); const lib = await import(PDF + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = PDF + 'pdf.worker.min.mjs';
-    const doc = await lib.getDocument({ data: await f.arrayBuffer(), cMapUrl: PDF + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDF + 'standard_fonts/', isEvalSupported: false }).promise;
-    const paint = async (n, w) => { const pg = await doc.getPage(n), v = pg.getViewport({ scale: w / pg.getViewport({ scale: 1 }).width }), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height); await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise; return cv; };
+    this.toast('PDF를 여는 중입니다'); const { doc, paint } = await openPdf(f);
     let want = [1];
     if (doc.numPages > 1) { // 여러 곡이 한 PDF에 있으면 이 곡 쪽만 고른다
       const d = $('#pick'), box = $('#thumbs'); box.replaceChildren(); const sel = new Set(); $('#pickOk').disabled = true;

@@ -16,3 +16,10 @@ test('드럼 소리: 빠진 파일이 없고 앞 무음이 없다', () => {
   assert.deepEqual(eng, have); assert.deepEqual(sw, have);
   for (const f of have) { const b = readFileSync(new URL(f + '.wav', dir)), sr = b.readUInt32LE(24), n = (b.length - 44) / 2; let m = 0, first = -1; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(b.readInt16LE(44 + i * 2))); for (let i = 0; i < n && first < 0; i++) if (Math.abs(b.readInt16LE(44 + i * 2)) > m * .05) first = i; assert.ok(first / sr < .002, f + ' 앞 무음'); assert.ok(Math.abs(b.readInt16LE(b.length - 2)) < 200, f + ' 끝이 뚝 끊긴다'); }
 });
+
+import { matchAll, textLines } from '../js/match.js';
+test('콘티 짝짓기: 다른 제목, 인식 오류, 없는 곡, 순서 글', () => {
+  const lib = JSON.parse(readFileSync(new URL('../data/songs.json', import.meta.url))).map(s => ({ ...s, id: s.title })), ids = p => matchAll(p, lib).map(x => x?.id ?? null);
+  assert.deepEqual(ids([['24012', '주의 보혈', '롬 8:1'], ['은 혜', '^7'], ['김영범', '말씀하시면'], ['하나님의 은혜', '조은아.신상'], ['낮 위해 이 땅에 오신'], ['43.성령이여', '성령이여 - 나의 -영혼을-'], ['전혀 다른 새 노래', '예수전도단']]), ['주의 보혈', '은혜로다', '주님 말씀하시면', '나를 지으신 이가', '날 위해 이 땅에 오신', '성령이여 나의 영혼을', null]);
+  const L = textLines('20261211 콘티\n\n1 찬송가 265 주 십자가를 지심으로(C)\n2 찬송가 320 나의 죄를 정케하사(A)\n3 그 사랑(G)\n4. 찬송가 314 내 구주 예수를(G)\n14 나의 믿음(D)'); assert.deepEqual(ids(L.map(l => [l])).filter(Boolean), ['주 십자가를 지심으로', '나의 죄를 정케 하사', '그 사랑', '내 구주 예수를 더욱 사랑', '나의 믿음 주께 있네']);
+});
