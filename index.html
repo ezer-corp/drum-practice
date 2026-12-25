@@ -22,8 +22,8 @@
     <button class="link" type="button" id="addFile">음원 파일로 추가</button>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden>
   </form>
-  <section aria-labelledby="mineH"><h2 id="mineH">내 곡</h2><ul id="mine" class="songs"></ul></section>
-  <section aria-labelledby="libH"><h2 id="libH">박자를 맞춰 둔 예배 곡</h2><ul id="lib" class="songs"></ul></section>
+  <section aria-labelledby="mineH"><div class="hrow"><h2 id="mineH">내 곡</h2><button class="link" id="sortMine" type="button" aria-pressed="false">순서 바꾸기</button></div><ul id="mine" class="songs"></ul></section>
+  <section aria-labelledby="libH"><div class="hrow"><h2 id="libH">박자를 맞춰 둔 예배 곡</h2><button class="link" id="sortLib" type="button" aria-pressed="false">순서 바꾸기</button></div><ul id="lib" class="songs"></ul></section>
 </main>
 
 <main id="practice" hidden>
@@ -45,7 +45,6 @@
     <div class="line"><span id="divL">쪼개기</span><div class="seg" id="div" role="group" aria-labelledby="divL"></div></div>
     <div class="line"><span id="accL">강세</span><div class="acc" id="acc" role="group" aria-labelledby="accL"></div></div>
     <div class="line"><label for="vol">클릭 크기</label><input id="vol" type="range" min="0" max="3" step="0.05"></div>
-    <div class="line"><label for="dvol">드럼 크기</label><input id="dvol" type="range" min="0" max="2" step="0.05"></div>
     <div class="line"><span>클릭 위치</span><div class="seg"><button id="early" type="button">앞으로</button><output id="shiftOut">0ms</output><button id="late" type="button">뒤로</button></div></div>
     <button id="solo" type="button">곡 없이 메트로놈만</button>
     <button class="link" id="reset" type="button" hidden>처음 맞춘 박자로 되돌리기</button>
@@ -62,8 +61,8 @@
   </section>
 
   <section id="kit" class="pane" role="tabpanel" aria-labelledby="tabKit" hidden>
-    <div class="kitbar"><button id="kitExit" type="button">닫기</button><p id="judge" role="status"><b></b><span></span></p><button id="rec" type="button">녹음</button><button id="replay" type="button" hidden>내 연주</button><button id="flip" type="button">좌우</button><button id="full" type="button">가로로 크게</button></div>
-    <div class="stage"><svg id="kitSvg" preserveAspectRatio="xMidYMid meet" aria-label="드럼 세트" role="group"><defs><radialGradient id="gBrass"><stop offset="0" stop-color="#f3d88e"/><stop offset=".55" stop-color="#d3a545"/><stop offset=".8" stop-color="#e6c26c"/><stop offset="1" stop-color="#a87a26"/></radialGradient><radialGradient id="gSkin"><stop offset="0" stop-color="#fbfdfc"/><stop offset="1" stop-color="#dbe5e1"/></radialGradient></defs></svg></div>
+    <div class="kitbar"><button id="kitExit" type="button">닫기</button><p id="judge" role="status"><b></b><span></span></p><button id="rec" type="button">녹음</button><button id="replay" type="button" hidden>내 연주</button><button id="mixBtn" type="button" aria-expanded="false" aria-controls="mix">소리 크기</button><button id="flip" type="button">좌우</button><button id="full" type="button">가로로 크게</button></div>
+    <div class="stage"><div id="mix" hidden><label>드럼<input id="dvol" type="range" min="0" max="3" step="0.05"></label><label>곡<input id="svol" type="range" min="0" max="1" step="0.02"></label><label>클릭<input id="vol2" type="range" min="0" max="3" step="0.05"></label></div><svg id="kitSvg" preserveAspectRatio="xMidYMid meet" aria-label="드럼 세트" role="group"><defs><radialGradient id="gBrass"><stop offset="0" stop-color="#f3d88e"/><stop offset=".55" stop-color="#d3a545"/><stop offset=".8" stop-color="#e6c26c"/><stop offset="1" stop-color="#a87a26"/></radialGradient><radialGradient id="gSkin"><stop offset="0" stop-color="#fbfdfc"/><stop offset="1" stop-color="#dbe5e1"/></radialGradient></defs></svg><div id="glows" aria-hidden="true"></div></div>
   </section>
 
   <div class="colors" id="colors" role="group" aria-label="색" hidden></div>
@@ -82,7 +81,7 @@
 <dialog id="info" aria-labelledby="infoH"><form method="dialog"><h2 id="infoH">곡 정보</h2><label>곡 제목<input id="iTitle" maxlength="80"></label><label>메모<textarea id="iMemo" rows="4" maxlength="1000" placeholder="예: 후렴 직전 필인, 끝은 인도자 신호"></textarea></label><div class="acts"><button class="main" value="ok">저장</button><button value="no">닫기</button></div><button class="link danger" value="del" id="iDel">이 곡 삭제</button></form></dialog>
 <dialog id="memo" aria-labelledby="memoH"><form method="dialog"><h2 id="memoH">악보에 글자 넣기</h2><label>내용<input id="mText" maxlength="60"></label><div class="chips" id="mChips"></div><div class="acts"><button class="main" value="ok">넣기</button><button value="no">닫기</button></div><button class="link danger" value="del" id="mDel">이 글자 지우기</button></form></dialog>
 <dialog id="pick" aria-labelledby="pickH"><h2 id="pickH">이 곡의 악보 쪽을 골라 주세요</h2><div id="thumbs"></div><div class="acts"><button class="main" id="pickOk" type="button">고른 쪽 넣기</button><button data-close type="button">닫기</button></div></dialog>
-<dialog id="settings" aria-labelledby="setH"><h2 id="setH">설정</h2><label for="lat">이 기기의 클릭 시간 맞추기 <output id="latOut"></output></label><input id="lat" type="range" min="-150" max="350" step="5"><p class="hint">블루투스 이어폰처럼 클릭이 늘 늦게 들리면 오른쪽으로, 늘 빨리 들리면 왼쪽으로 옮깁니다. 모든 곡에 적용됩니다.</p><h3>백업</h3><p class="hint">곡 설정과 악보, 메모는 이 기기에만 저장됩니다. 음원 파일은 백업에 들어가지 않습니다.</p><div class="acts"><button id="save" type="button">백업 파일 받기</button><button id="load" type="button">백업 불러오기</button></div><input type="file" id="loadFile" accept="application/json,.json" hidden><p class="msg" id="setMsg" role="status"></p><div class="acts"><button class="main" data-close type="button">닫기</button></div></dialog>
+<dialog id="settings" aria-labelledby="setH"><h2 id="setH">설정</h2><label for="lat">이 기기의 클릭 시간 맞추기 <output id="latOut"></output></label><input id="lat" type="range" min="-150" max="350" step="5"><p class="hint">블루투스 이어폰처럼 클릭이 늘 늦게 들리면 오른쪽으로, 늘 빨리 들리면 왼쪽으로 옮깁니다. 모든 곡에 적용됩니다.</p><h3>드럼 소리 지연</h3><p class="hint" id="lag"></p><label class="check"><input type="checkbox" id="safe">소리가 지직거리면 켜기 (조금 늦어집니다)</label><h3>백업</h3><p class="hint">곡 설정과 악보, 메모는 이 기기에만 저장됩니다. 음원 파일은 백업에 들어가지 않습니다.</p><div class="acts"><button id="save" type="button">백업 파일 받기</button><button id="load" type="button">백업 불러오기</button></div><input type="file" id="loadFile" accept="application/json,.json" hidden><p class="msg" id="setMsg" role="status"></p><div class="acts"><button class="main" data-close type="button">닫기</button></div></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
 </body></html>

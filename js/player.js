@@ -36,5 +36,6 @@ export class Player {
   duration() { return this.ok ? (this.kind === 'yt' ? this.yt.getDuration() || 0 : this.audio.duration || 0) : 0; }
   rate() { return this.ok ? (this.kind === 'yt' ? this.yt.getPlaybackRate() || 1 : this.audio.playbackRate) : 1; }
   setRate(r) { if (!this.ok) return; this.kind === 'yt' ? this.yt.setPlaybackRate(r) : (this.audio.playbackRate = r); }
+  setVolume(v) { this.volume = v; if (this.yt && this.ytReady) this.yt.setVolume(v * 100); this.audio.volume = v; }
   title() { return this.kind === 'yt' && this.ytReady ? this.yt.getVideoData?.()?.title || '' : ''; }
 }

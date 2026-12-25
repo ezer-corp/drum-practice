@@ -13,6 +13,7 @@
 | `js/grid.js` | 박 격자 계산, 두드리기 맞춤, 유튜브 주소 읽기 |
 | `js/engine.js` | 곡 시각을 따라가는 메트로놈 |
 | `js/player.js` | 유튜브, 음원 파일 재생 |
-| `js/drums.js`, `js/kit.js` | 드럼 소리, 드럼 세트 화면과 박자 판정, 녹음 |
+| `js/kit.js` | 드럼 세트 화면과 박자 판정, 녹음 |
+| `sounds/` | 드럼 소리. [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums)(CC0) 녹음을 `tools/build_drums.mjs`로 다듬음 |
 | `js/sheet.js` | 악보와 메모 |
 | `js/store.js` | 기기 안 저장, 백업 |

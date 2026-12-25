@@ -13,14 +13,14 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2,
 let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); };
 
 const player = new Player($('#yt'), $('#audio'), {
-  ready() { $('#playErr').hidden = true; if (!song) return; player.setRate(song.speed || 1); if (song.auto && player.title()) { song.title = player.title(); delete song.auto; $('#title').textContent = song.title; save(); } },
+  ready() { $('#playErr').hidden = true; player.setVolume(prefs.svol); if (!song) return; player.setRate(song.speed || 1); if (song.auto && player.title()) { song.title = player.title(); delete song.auto; $('#title').textContent = song.title; save(); } },
   state(p, ended) { engine.resync(); if (ended) { if (kit.rec) kit.stopRec(); if (engine.take) { engine.setTake(null); kit.label(); } } if (p && engine.free) { engine.stopFree(); apply(); } face(); wakeLock(p); if (listen.on && !p) listen.paused(ended); if (ended && loop.b) { player.seek(loop.a); player.play(); } },
   error(m) { $('#playErr').textContent = m; $('#playErr').hidden = false; }
 });
 const engine = new Engine(player), sheet = new Sheet(toast);
 window.__drum = { player, engine, get kit() { return kit; }, get song() { return song; } }; // 점검용
 
-const prefs = JSON.parse(localStorage.getItem('drum-prefs') || '{"lat":0,"vol":1}'); engine.latency = prefs.lat / 1000; engine.volume = prefs.vol; engine.setDrumVolume(prefs.dvol ??= 1);
+const prefs = JSON.parse(localStorage.getItem('drum-prefs') || '{"lat":0,"vol":1}'); engine.latency = prefs.lat / 1000; engine.volume = prefs.vol; engine.setDrumVolume(prefs.dvol ??= 1); engine.safe = !!prefs.safe; player.setVolume(prefs.svol ??= 1);
 const savePrefs = () => localStorage.setItem('drum-prefs', JSON.stringify(prefs));
 const kit = new Kit(engine, player, prefs, savePrefs, toast);
 const save = () => song && db.put('songs', { ...song, used: Date.now() }).catch(e => { console.error(e); toast('저장하지 못했습니다. 저장 공간을 확인해 주세요.'); });
@@ -29,13 +29,34 @@ async function wakeLock(on) { try { if (on && !wake) { wake = await navigator.wa
 // 곡 목록
 const fromLib = l => ({ id: 'yt-' + l.yt, kind: 'yt', yt: l.yt, title: l.title, meter: l.meter, bpm: l.bpm, grid: l.beats ? { beats: l.beats } : null, bar: l.bar || 0, barOk: l.barSure >= 1.4, from: l.beats ? 'lib' : 'bpm', div: 1 });
 const blank = o => ({ meter: '4/4', bpm: 90, grid: null, bar: 0, div: 1, from: null, ...o });
-const row = (s, extra) => { const li = el('li'), a = el('a'); a.href = '#/' + s.id; const n = el('span', 'n', s.from || s.bpmSet ? Math.round(s.bpm) : '?'); n.append(el('i', '', s.meter)); a.append(el('b', '', s.title), n, el('small', '', extra)); li.append(a); return li; };
+const row = (s, extra) => { const li = el('li'), a = el('a'); a.href = '#/' + s.id; const n = el('span', 'n', s.from || s.bpmSet ? Math.round(s.bpm) : '?'); n.append(el('i', '', s.meter)); a.append(el('b', '', s.title), n, el('small', '', extra)); li.append(a, ...sortKeys(li, s.title)); li.dataset.id = s.id; return li; };
 async function home() {
-  const mine = (await db.all('songs')).sort((a, b) => b.used - a.used), ids = new Set(mine.map(s => s.id)), pages = await db.all('pages'), has = new Set(pages.map(p => p.song));
+  const mine = (await db.all('songs')).sort((a, b) => (a.order ?? -a.used) - (b.order ?? -b.used)), ids = new Set(mine.map(s => s.id)), pages = await db.all('pages'), has = new Set(pages.map(p => p.song));
   $('#mine').replaceChildren(...mine.map(s => row(s, [s.grid ? '박자 맞춤' : '박자 맞추기 전', has.has(s.id) && '악보 있음'].filter(Boolean).join(', '))));
   if (!mine.length) $('#mine').append(el('li', 'none', '연습한 곡이 여기에 모입니다. 유튜브 주소를 넣거나 아래 예배 곡을 골라 보세요.'));
-  $('#lib').replaceChildren(...lib.filter(l => !ids.has('yt-' + l.yt)).map(l => row({ ...fromLib(l), bpmSet: 1 }, [l.sub, l.key + '키', l.beats ? '' : '빠르기만'].filter(Boolean).join(', '))));
+  const at = l => { const i = (prefs.libOrder || []).indexOf('yt-' + l.yt); return i < 0 ? 1e6 : i; }; $('#sortMine').hidden = mine.length < 2;
+  $('#lib').replaceChildren(...lib.filter(l => !ids.has('yt-' + l.yt)).sort((a, b) => at(a) - at(b)).map(l => row({ ...fromLib(l), bpmSet: 1 }, [l.sub, l.key + '키', l.beats ? '' : '빠르기만'].filter(Boolean).join(', '))));
 }
+// 순서 바꾸기: 손잡이를 끌거나 위아래 단추를 누른다. 순서를 정하기 전에는 최근에 연 곡이 위, 정한 뒤에 새로 넣은 곡은 맨 위
+const SAVE = {
+  async mine(ids) { const by = new Map((await db.all('songs')).map(s => [s.id, s])); await Promise.all(ids.map((id, i) => by.has(id) && db.put('songs', { ...by.get(id), order: i }))); },
+  async lib(ids) { prefs.libOrder = [...ids, ...(prefs.libOrder || []).filter(x => !ids.includes(x))]; savePrefs(); }
+};
+const saveOrder = ul => SAVE[ul.id]([...ul.children].map(li => li.dataset.id)).catch(e => { console.error(e); toast('순서를 저장하지 못했습니다'); });
+function sortKeys(li, title) {
+  const btn = (t, l, f) => { const b = el('button', 'mv', t); b.type = 'button'; b.ariaLabel = `${title} ${l}`; b.onclick = f; return b; };
+  const up = btn('▲', '위로', () => { const p = li.previousElementSibling; if (p) { li.parentNode.insertBefore(p, li.nextElementSibling); saveOrder(li.parentNode); li.scrollIntoView({ block: 'nearest' }); } });
+  const down = btn('▼', '아래로', () => { const n = li.nextElementSibling; if (n) { li.parentNode.insertBefore(n, li); saveOrder(li.parentNode); li.scrollIntoView({ block: 'nearest' }); } });
+  const grip = el('span', 'grip', '≡'); grip.ariaHidden = 'true'; let y = null, timer;
+  // 끄는 줄은 그대로 두고 옆줄을 옮긴다. 끄는 줄을 떼었다 붙이면 손가락 추적이 끊긴다
+  const step = () => { const ul = li.parentNode, p = li.previousElementSibling, n = li.nextElementSibling; if (p) { const r = p.getBoundingClientRect(); if (y < r.top + r.height / 2) { ul.insertBefore(p, n); return true; } } if (n) { const r = n.getBoundingClientRect(); if (y > r.top + r.height / 2) { ul.insertBefore(n, li); return true; } } };
+  const move = () => { while (step()); };
+  grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); y = e.clientY; li.classList.add('drag'); timer = setInterval(() => { const d = y < 90 ? -12 : y > innerHeight - 90 ? 12 : 0; if (d) { scrollBy(0, d); move(); } }, 16); };
+  grip.onpointermove = e => { if (y === null) return; y = e.clientY; move(); };
+  grip.onpointerup = grip.onpointercancel = () => { if (y === null) return; y = null; clearInterval(timer); li.classList.remove('drag'); saveOrder(li.parentNode); };
+  return [up, down, grip];
+}
+for (const [b, u] of [['#sortMine', '#mine'], ['#sortLib', '#lib']]) $(b).onclick = () => { const on = $(u).classList.toggle('sorting'); $(b).textContent = on ? '완료' : '순서 바꾸기'; $(b).setAttribute('aria-pressed', on); };
 $('#add').onsubmit = async e => { e.preventDefault(); const id = videoId($('#url').value); if (!id) { $('#addMsg').textContent = '유튜브 영상 주소를 찾지 못했습니다. 유튜브의 공유에서 링크를 복사해 붙여 넣어 주세요.'; return; } $('#addMsg').textContent = ''; $('#url').value = ''; const k = 'yt-' + id; if (!await db.get('songs', k) && !lib.some(l => l.yt === id)) await db.put('songs', { ...blank({ id: k, kind: 'yt', yt: id, title: '새 곡', auto: true }), used: Date.now() }); location.hash = '#/' + k; };
 $('#addFile').onclick = () => { fileFor = 'new'; $('#audioFile').click(); };
 let fileFor;
@@ -53,11 +74,11 @@ async function route() {
   const l = lib.find(x => 'yt-' + x.yt === id); let s = await db.get('songs', id); if (!s && l) s = fromLib(l); if (!s) { location.hash = ''; return; }
   song = s; song.accents ??= ACC(song.meter); song.shift ??= 0; loop = {}; taps = []; $('#playErr').hidden = true;
   $('#home').hidden = true; $('#practice').hidden = false; $('#title').textContent = song.title; document.title = song.title + ' 드럼 연습'; $('#fileFace').hidden = song.kind !== 'file';
-  tab('beat'); sheet.load(song.id); kit.load(song, save); apply(); showLoop(); save(); speedLabel();
+  engine.loadDrums().catch(() => toast('드럼 소리를 받지 못했습니다. 인터넷 연결을 확인해 주세요.')); tab('beat'); sheet.load(song.id); kit.load(song, save); apply(); showLoop(); save(); speedLabel();
   player.load(song, song.kind === 'file' ? (await db.get('audio', id))?.blob : null).catch(() => player.on.error('이 기기에 음원 파일이 없습니다. 음원을 다시 추가해 주세요.'));
 }
 const TABS = [['beat', '#tabBeat'], ['sheet', '#tabSheet'], ['kit', '#tabKit']];
-const tab = t => { document.body.classList.toggle('kitting', t === 'kit'); if (t === 'kit') document.body.classList.remove('wide'); else if (document.fullscreenElement) document.exitFullscreen(); if (t !== 'kit') kit.stopRec(true); for (const [a, b] of TABS) { $('#' + a).hidden = a !== t; $(b).setAttribute('aria-selected', a === t); $(b).tabIndex = a === t ? 0 : -1; } $('#wide').hidden = t !== 'sheet' || !sheet.pages.length; $('#colors').hidden = t !== 'sheet' || !['pen', 'text'].includes(sheet.tool); if (t === 'sheet') sheet.layout(); if (t === 'kit') { engine.unlock(); kit.draw(); } };
+const tab = t => { document.body.classList.toggle('kitting', t === 'kit'); if (t === 'kit') document.body.classList.remove('wide'); else if (document.fullscreenElement) document.exitFullscreen(); if (t !== 'kit') kit.stopRec(true); for (const [a, b] of TABS) { $('#' + a).hidden = a !== t; $(b).setAttribute('aria-selected', a === t); $(b).tabIndex = a === t ? 0 : -1; } $('#wide').hidden = t !== 'sheet' || !sheet.pages.length; $('#colors').hidden = t !== 'sheet' || !['pen', 'text'].includes(sheet.tool); if (t === 'sheet') sheet.layout(); if (t === 'kit') { engine.unlock(); engine.loadDrums().catch(() => {}); kit.draw(); } };
 $('#tabBeat').onclick = () => tab('beat'); $('#tabSheet').onclick = () => tab('sheet'); $('#tabKit').onclick = () => tab('kit'); $('#kitExit').onclick = () => tab('beat');
 $('.tabs').onkeydown = e => { if (!/Arrow(Left|Right)/.test(e.key)) return; const i = TABS.findIndex(x => !$('#' + x[0]).hidden), n = TABS[mod(i + (e.key === 'ArrowRight' ? 1 : -1), 3)]; tab(n[0]); $(n[1]).focus(); };
 $('#wide').onclick = () => $('#wide').setAttribute('aria-pressed', document.body.classList.toggle('wide'));
@@ -72,7 +93,7 @@ function apply() {
   $('#sync').innerHTML = song.grid ? S[song.from] || S.set : S[song.from === 'bpm' ? 'bpm' : 0] || '아직 곡과 맞추지 않았습니다. <b>자동으로 맞추기</b>를 누르거나, 곡을 틀고 위의 북을 박자대로 8번 두드려 주세요.';
   [...$('#meter').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === song.meter)); [...$('#div').children].forEach(b => b.setAttribute('aria-pressed', +b.value === song.div));
   $('#acc').replaceChildren(...song.accents.map((v, i) => { const b = el('button', '', i + 1), n = ['끔', '보통', '강하게'][v]; b.type = 'button'; b.dataset.v = v; b.append(el('small', '', ['끔', '보통', '강'][v])); b.ariaLabel = `${i + 1}박 ${n}`; b.onclick = () => { song.accents[i] = [2, 0, 1][v]; apply(); save(); $('#acc').children[i].focus(); }; return b; }));
-  $('#shiftOut').textContent = (song.shift > 0 ? '+' : '') + song.shift + 'ms'; $('#reset').hidden = !song.first; $('#solo').textContent = engine.free ? '메트로놈 멈춤' : '곡 없이 메트로놈만'; $('#vol').value = prefs.vol; $('#dvol').value = prefs.dvol; $('#click').setAttribute('aria-pressed', engine.click); $('#click').textContent = engine.click ? '클릭 켬' : '클릭 끔';
+  $('#shiftOut').textContent = (song.shift > 0 ? '+' : '') + song.shift + 'ms'; $('#reset').hidden = !song.first; $('#solo').textContent = engine.free ? '메트로놈 멈춤' : '곡 없이 메트로놈만'; $('#vol').value = prefs.vol; $('#vol2').value = prefs.vol; $('#dvol').value = prefs.dvol; $('#svol').value = prefs.svol; $('#click').setAttribute('aria-pressed', engine.click); $('#click').textContent = engine.click ? '클릭 켬' : '클릭 끔';
   const n = per(), g = $('#lugs'); g.replaceChildren(); for (let i = 0; i < n; i++) { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), a = i / n * 2 * Math.PI - Math.PI / 2; c.setAttribute('cx', 100 + 80 * Math.cos(a)); c.setAttribute('cy', 100 + 80 * Math.sin(a)); c.setAttribute('r', 8); c.setAttribute('class', 'lug' + (i ? '' : ' first')); g.append(c); } face();
 }
 function setGrid(grid, bar, from) { if (song.grid && !song.first) song.first = { grid: song.grid, bar: song.bar, bpm: song.bpm, from: song.from, barOk: song.barOk }; Object.assign(song, { grid, bar: mod(bar, per()), from, bpm: bpmOf(grid) }); if (engine.free) engine.setFreeBpm(song.bpm); apply(); save(); }
@@ -87,7 +108,8 @@ $('#one').onclick = () => {
 };
 METERS.forEach(m => { const b = el('button', '', m); b.type = 'button'; b.onclick = () => { song.meter = m; song.accents = ACC(m); song.bar = mod(song.bar, per()); apply(); save(); }; $('#meter').append(b); });
 DIVS.forEach(([v, t]) => { const b = el('button', '', t); b.type = 'button'; b.value = v; b.onclick = () => { song.div = v; apply(); save(); }; $('#div').append(b); });
-$('#vol').oninput = e => { prefs.vol = engine.volume = +e.target.value; savePrefs(); };
+for (const [id, o] of [['#vol', '#vol2'], ['#vol2', '#vol']]) $(id).oninput = e => { prefs.vol = engine.volume = +e.target.value; $(o).value = prefs.vol; savePrefs(); };
+$('#svol').oninput = e => { player.setVolume(prefs.svol = +e.target.value); savePrefs(); };
 $('#dvol').oninput = e => { engine.setDrumVolume(prefs.dvol = +e.target.value); savePrefs(); }; $('#dvol').onchange = () => { engine.unlock(); engine.drum('snare'); };
 for (const [id, d] of [['#early', -10], ['#late', 10]]) $(id).onclick = () => { song.shift += d; apply(); save(); };
 $('#click').onclick = () => { engine.click = !engine.click; engine.flush(); apply(); };
@@ -117,12 +139,12 @@ const barTime = (t, up) => { const g = liveGrid(); if (!g) return t; const n = p
 $('#loop').onclick = () => { const t = player.playing ? engine.songTime() : player.time(); if (loop.b) loop = {}; else if (loop.a == null) { loop = { a: Math.max(0, barTime(t)) }; toast('반복할 끝에서 한 번 더 눌러 주세요'); } else { const b = barTime(t, true); if (b - loop.a < 1) { loop = {}; toast('구간이 너무 짧아 취소했습니다'); } else { loop.b = b; player.seek(loop.a); toast(`${fmt(loop.a)}부터 ${fmt(loop.b)}까지 반복합니다`); } } showLoop(); };
 function showLoop() { const b = $('#loop'), d = player.duration(); b.textContent = loop.b ? '반복 풀기' : loop.a != null ? '여기까지' : '구간 반복'; b.classList.toggle('set', loop.a != null); const i = $('#loopBar'); i.hidden = !(loop.b && d); if (!i.hidden) { i.style.left = loop.a / d * 100 + '%'; i.style.width = (loop.b - loop.a) / d * 100 + '%'; } }
 
-let lastK = null, lastSec = -1, jumped = 0;
+let headR, lastK = null, lastSec = -1, jumped = 0;
 (function frame() {
   requestAnimationFrame(frame); if (!song) return;
   const pos = engine.position(), k = pos ? pos.index : null;
   if (k !== lastK) { lastK = k; const c = $('#count'); c.textContent = pos ? pos.beat + 1 : engine.running ? '?' : '1'; c.classList.toggle('idle', !pos); c.classList.toggle('first', pos?.beat === 0); [...$('#lugs').children].forEach((l, i) => l.classList.toggle('on', pos?.beat === i)); }
-  const h = $('.head'); h.setAttribute('r', pos && !reduced.matches ? 70 + 5 * Math.max(0, 1 - pos.frac * 4) : 70);
+  const r = pos && !reduced.matches ? 70 + 5 * Math.max(0, 1 - pos.frac * 4) : 70; if (r !== headR) $('.head').setAttribute('r', headR = r);
   const t = engine.free ? player.time() : engine.songTime(), d = player.duration();
   if (loop.b && player.playing && !listen.on && t >= loop.b && performance.now() - jumped > 700) { jumped = performance.now(); player.seek(loop.a); engine.resync(); }
   const s = Math.floor(t * 4) + '/' + Math.round(d); if (s !== lastSec && !seeking) { lastSec = s; $('#cur').textContent = fmt(t); $('#dur').textContent = fmt(d); $('#seek').value = d ? t / d * 1000 : 0; if (loop.b && $('#loopBar').hidden) showLoop(); }
@@ -180,7 +202,9 @@ $('#lsGo').onclick = () => listen.start(); $('#lsUse').onclick = () => listen.us
 $('#edit').onclick = () => { const d = $('#info'); $('#iTitle').value = song.title; $('#iMemo').value = song.memo || ''; d.returnValue = ''; d.showModal(); };
 $('#info').onclose = async e => { const v = e.target.returnValue; if (v === 'ok') { song.title = $('#iTitle').value.trim() || song.title; song.memo = $('#iMemo').value; delete song.auto; $('#title').textContent = song.title; save(); } if (v === 'del' && confirm('이 곡의 박자 설정과 악보, 메모를 모두 지울까요? 되돌릴 수 없습니다.')) { const id = song.id; player.stop(); song = null; for (const p of await db.pagesOf(id)) await db.del('pages', p.id); await db.del('audio', id); await db.del('songs', id); location.hash = ''; } };
 const latText = () => $('#latOut').textContent = `${prefs.lat > 0 ? '+' : ''}${prefs.lat}ms`;
-$('#openSettings').onclick = () => { $('#lat').value = prefs.lat; latText(); $('#setMsg').textContent = ''; $('#settings').showModal(); }; $('#lat').oninput = e => { prefs.lat = +e.target.value; engine.latency = prefs.lat / 1000; latText(); savePrefs(); };
+const lagText = () => { const t = [...engine.touch].sort((a, b) => a - b)[engine.touch.length >> 1]; $('#lag').textContent = engine.ctx ? `소리 장치 ${Math.round(engine.outLag * 1000)}ms${t == null ? '' : `, 터치 처리 ${Math.round(t)}ms`}` : '드럼을 몇 번 친 뒤 다시 열면 나옵니다'; };
+$('#safe').onchange = e => { prefs.safe = e.target.checked; savePrefs(); engine.setSafe(prefs.safe); setTimeout(lagText, 500); };
+$('#openSettings').onclick = () => { $('#lat').value = prefs.lat; latText(); $('#safe').checked = !!prefs.safe; lagText(); $('#setMsg').textContent = ''; $('#settings').showModal(); }; $('#lat').oninput = e => { prefs.lat = +e.target.value; engine.latency = prefs.lat / 1000; latText(); savePrefs(); };
 $('#save').onclick = async () => { const b = await db.backup(), a = el('a'); a.href = URL.createObjectURL(b); a.download = `드럼연습_백업_${new Date().toLocaleDateString('sv')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $('#load').onclick = () => $('#loadFile').click(); $('#loadFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !confirm('백업에 있는 곡은 백업 내용으로 바뀝니다. 불러올까요?')) return; try { $('#setMsg').textContent = `${await db.restore(f)}곡을 불러왔습니다.`; home(); } catch (x) { console.error(x); $('#setMsg').textContent = '이 앱의 백업 파일이 아니거나 파일이 손상되었습니다.'; } };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
