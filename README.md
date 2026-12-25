@@ -5,7 +5,7 @@
 - 실행: 이 폴더를 웹 서버로 연다(`python3 -m http.server 8397 -d drum-practice`). 파일을 바로 열면 유튜브가 막힌다. 휴대폰 마이크는 https 주소에서만 된다.
 - 시험: `npm test`
 - 예배 곡 추가: 곡 데이터 json(제목, 유튜브 ID, 박자, BPM)과 영상 소리 wav를 준비하고 `node tools/build_songs.js <오디오 폴더> <json...>`. 결과(`data/songs.json`)에는 제목, 빠르기, 박 시각만 남고 가사와 소리는 들어가지 않는다.
-- 배포할 때 화면 파일을 고쳤으면 `sw.js`의 저장 이름(`drum-v1`)을 올린다.
+- 배포할 때 화면 파일을 고쳤으면 `sw.js`의 저장 이름(`drum-v2` 같은 이름)을 올린다.
 
 | 파일 | 하는 일 |
 |---|---|
@@ -13,5 +13,6 @@
 | `js/grid.js` | 박 격자 계산, 두드리기 맞춤, 유튜브 주소 읽기 |
 | `js/engine.js` | 곡 시각을 따라가는 메트로놈 |
 | `js/player.js` | 유튜브, 음원 파일 재생 |
+| `js/drums.js`, `js/kit.js` | 드럼 소리, 드럼 세트 화면과 박자 판정, 녹음 |
 | `js/sheet.js` | 악보와 메모 |
 | `js/store.js` | 기기 안 저장, 백업 |

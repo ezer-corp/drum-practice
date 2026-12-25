@@ -9,3 +9,6 @@ test('두 배 뒤 절반이면 원래 격자와 첫 박', () => { for (const bar
 test('절반으로 줄여도 첫 박 시각은 남는다', () => { const g = { beats: Array.from({ length: 20 }, (_, i) => i / 2) }; for (const bar of [0, 1, 2, 3]) { const h = G.halve(g, bar); assert.equal(G.timeAt(h.grid, h.bar), bar / 2); } });
 test('두드리기: 흔들림과 빼먹은 박', () => { const t = [0, 1, 2, 3, 5, 6, 7, 8, 9].map((i, k) => 10 + i * .75 + (k % 2 ? .015 : -.015)), f = G.fitTaps(t); assert.ok(Math.abs(60 / f.period - 80) < 1, f.period); });
 test('유튜브 주소', () => { const id = 'SsRCbUhrbEw'; for (const u of [id, `https://youtu.be/${id}?si=ab`, `https://www.youtube.com/watch?list=x&v=${id}&t=3`, `https://m.youtube.com/shorts/${id}`, `https://music.youtube.com/watch?v=${id}`, `https://www.youtube.com/live/${id}?feature=share`]) assert.equal(G.videoId(u), id); assert.equal(G.videoId('https://naver.com'), null); });
+
+import { render, NAMES } from '../js/drums.js';
+test('드럼 소리: 크기, 바로 시작, 끝이 0', () => { for (const n of NAMES) for (const sr of [44100, 48000]) { const x = render(n, sr); let m = 0, early = 0; x.forEach((v, i) => { assert.ok(Number.isFinite(v)); m = Math.max(m, Math.abs(v)); if (i < sr * .012) early = Math.max(early, Math.abs(v)); }); assert.ok(m <= 1.001 && m > .3, n); assert.ok(early > m * .3, n + ' 시작이 늦다'); assert.ok(Math.abs(x.at(-1)) < .01, n); } });

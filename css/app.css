@@ -45,7 +45,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--teal);touch
 #count{font-size:84px;font-weight:800;text-anchor:middle;dominant-baseline:central;fill:var(--ink);font-variant-numeric:tabular-nums}
 #count.idle{fill:#8fa09a}#count.first{fill:var(--one)}
 #face{font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--soft)}
-.tabs{grid-area:tabs;display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-bottom:1px solid var(--line)}
 .tabs button{border:0;border-radius:0;background:none;color:var(--soft);box-shadow:none}
 .tabs [aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--teal)}
 .pane{grid-area:pane;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -87,3 +87,21 @@ dialog h2{font-size:20px;margin-bottom:12px}dialog h3{font-size:16px;margin-top:
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .wide #practice{padding-top:var(--safeT);background:var(--shell)}
 @media (max-width:400px){.bpm{grid-template-columns:48px 1fr 48px 48px 52px}.num input{padding:0 4px 14px;font-size:28px}.num span{right:0;left:0;bottom:4px;text-align:center;font-size:12px}}
+
+/* 드럼 세트 */
+#kit{background:#0c211e;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.kitbar{display:flex;gap:6px;padding:5px 8px;align-items:center;color:#fff}
+.kitbar button{min-height:44px;padding:0 10px;font-size:14px;background:var(--shell2);border-color:#3d6a62;color:#fff}
+#rec.on{background:var(--one);border-color:var(--one)}
+#kitExit{display:none}
+#judge{flex:1;min-width:0;line-height:1.2}#judge b{display:block;font-size:17px}#judge span{font-size:13px;color:#cfe6df}
+#judge.ok b{color:#7fe3b4}#judge.early b{color:#8fc7ff}#judge.late b{color:#ffb59f}
+.stage{min-height:0;padding:0 4px 4px}
+#kitSvg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#kitSvg g{cursor:pointer;outline:none}#kitSvg text{text-anchor:middle;dominant-baseline:central;font-weight:800;fill:#17211f;pointer-events:none}
+.hoop{fill:#5d706a;stroke:#0a1816;stroke-width:3}.bolt{fill:#c9d5d1}.skin{fill:url(#gSkin)}.ring{fill:none;stroke:#0e6a5c;stroke-width:8;opacity:.55}
+.kick .hoop{fill:#8a5a34}.kick .skin{fill:#1d4640}.kick .ring{stroke:#7fa39a}#kitSvg .kick text{fill:#fff}.snare .ring{stroke:#e2452e}
+.plate{fill:url(#gBrass);stroke:#0a1816;stroke-width:3}.groove{fill:none;stroke:#8d6620;stroke-width:1;opacity:.4}.bell{fill:#efd083;stroke:#9a7226;stroke-width:1.5}.nut{fill:#3b2d12}
+.glow{fill:#fff;opacity:0;pointer-events:none}#kitSvg g:focus-visible .hoop,#kitSvg g:focus-visible .plate{stroke:#f0a51f;stroke-width:7}
+@media (max-width:400px){.kitbar button{padding:0 8px}}
+@media (max-height:480px) and (orientation:landscape){.kitting #practice{grid-template:"deck pane" minmax(0,1fr) "deck ctl" auto/calc(200px + env(safe-area-inset-left,0px)) minmax(0,1fr);background:#0c211e}.kitting .bar,.kitting .tabs,.kitting .seek{display:none}.kitting .screen{width:200px}.kitting #kitExit{display:block}.kitting .kitbar{padding:3px 6px}.kitting .kitbar button{min-height:40px}.kitting .transport{background:#0c211e;border:0;padding:2px 8px 4px}.kitting .ctl{max-width:none}.kitting .ctl button{min-height:42px}.kitting #play{height:44px;width:44px}}

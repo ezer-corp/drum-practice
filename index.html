@@ -35,7 +35,7 @@
     </button>
   </section>
   <audio id="audio" preload="auto"></audio>
-  <div class="tabs" role="tablist"><button role="tab" id="tabBeat" aria-controls="beat" aria-selected="true" type="button">박자</button><button role="tab" id="tabSheet" aria-controls="sheet" aria-selected="false" type="button">악보</button></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tabBeat" aria-controls="beat" aria-selected="true" type="button">박자</button><button role="tab" id="tabSheet" aria-controls="sheet" aria-selected="false" type="button">악보</button><button role="tab" id="tabKit" aria-controls="kit" aria-selected="false" type="button">드럼</button></div>
 
   <section id="beat" class="pane" role="tabpanel" aria-labelledby="tabBeat">
     <p id="sync" class="sync" role="status"></p>
@@ -45,6 +45,7 @@
     <div class="line"><span id="divL">쪼개기</span><div class="seg" id="div" role="group" aria-labelledby="divL"></div></div>
     <div class="line"><span id="accL">강세</span><div class="acc" id="acc" role="group" aria-labelledby="accL"></div></div>
     <div class="line"><label for="vol">클릭 크기</label><input id="vol" type="range" min="0" max="3" step="0.05"></div>
+    <div class="line"><label for="dvol">드럼 크기</label><input id="dvol" type="range" min="0" max="2" step="0.05"></div>
     <div class="line"><span>클릭 위치</span><div class="seg"><button id="early" type="button">앞으로</button><output id="shiftOut">0ms</output><button id="late" type="button">뒤로</button></div></div>
     <button id="solo" type="button">곡 없이 메트로놈만</button>
     <button class="link" id="reset" type="button" hidden>처음 맞춘 박자로 되돌리기</button>
@@ -58,6 +59,11 @@
     <div id="pages"></div>
     <div id="noSheet"><p>악보 사진이나 PDF를 올리면 그 위에 메모할 수 있습니다.</p><button class="main" id="addFirst" type="button">악보 올리기</button></div>
     <input type="file" id="sheetFile" accept="image/*,application/pdf" multiple hidden>
+  </section>
+
+  <section id="kit" class="pane" role="tabpanel" aria-labelledby="tabKit" hidden>
+    <div class="kitbar"><button id="kitExit" type="button">닫기</button><p id="judge" role="status"><b></b><span></span></p><button id="rec" type="button">녹음</button><button id="replay" type="button" hidden>내 연주</button><button id="flip" type="button">좌우</button><button id="full" type="button">가로로 크게</button></div>
+    <div class="stage"><svg id="kitSvg" preserveAspectRatio="xMidYMid meet" aria-label="드럼 세트" role="group"><defs><radialGradient id="gBrass"><stop offset="0" stop-color="#f3d88e"/><stop offset=".55" stop-color="#d3a545"/><stop offset=".8" stop-color="#e6c26c"/><stop offset="1" stop-color="#a87a26"/></radialGradient><radialGradient id="gSkin"><stop offset="0" stop-color="#fbfdfc"/><stop offset="1" stop-color="#dbe5e1"/></radialGradient></defs></svg></div>
   </section>
 
   <div class="colors" id="colors" role="group" aria-label="색" hidden></div>

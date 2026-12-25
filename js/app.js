@@ -2,6 +2,7 @@ import * as db from './store.js';
 import { Player } from './player.js';
 import { Engine } from './engine.js';
 import { Sheet } from './sheet.js';
+import { Kit } from './kit.js';
 import { bpmOf, indexAt, timeAt, shift, double, halve, fitTaps, videoId, mod } from './grid.js';
 
 const $ = s => document.querySelector(s), METERS = ['2/4', '3/4', '4/4', '6/8'], DIVS = [[1, '없음'], [2, '2개'], [3, '3개'], [4, '4개']], SPEEDS = [1, 0.75, 0.5, 1.25];
@@ -13,14 +14,15 @@ let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.cla
 
 const player = new Player($('#yt'), $('#audio'), {
   ready() { $('#playErr').hidden = true; if (!song) return; player.setRate(song.speed || 1); if (song.auto && player.title()) { song.title = player.title(); delete song.auto; $('#title').textContent = song.title; save(); } },
-  state(p, ended) { engine.resync(); if (p && engine.free) { engine.stopFree(); apply(); } face(); wakeLock(p); if (listen.on && !p) listen.paused(ended); if (ended && loop.b) { player.seek(loop.a); player.play(); } },
+  state(p, ended) { engine.resync(); if (ended) { if (kit.rec) kit.stopRec(); if (engine.take) { engine.setTake(null); kit.label(); } } if (p && engine.free) { engine.stopFree(); apply(); } face(); wakeLock(p); if (listen.on && !p) listen.paused(ended); if (ended && loop.b) { player.seek(loop.a); player.play(); } },
   error(m) { $('#playErr').textContent = m; $('#playErr').hidden = false; }
 });
 const engine = new Engine(player), sheet = new Sheet(toast);
-window.__drum = { player, engine, get song() { return song; } }; // 점검용
+window.__drum = { player, engine, get kit() { return kit; }, get song() { return song; } }; // 점검용
 
-const prefs = JSON.parse(localStorage.getItem('drum-prefs') || '{"lat":0,"vol":1}'); engine.latency = prefs.lat / 1000; engine.volume = prefs.vol;
+const prefs = JSON.parse(localStorage.getItem('drum-prefs') || '{"lat":0,"vol":1}'); engine.latency = prefs.lat / 1000; engine.volume = prefs.vol; engine.setDrumVolume(prefs.dvol ??= 1);
 const savePrefs = () => localStorage.setItem('drum-prefs', JSON.stringify(prefs));
+const kit = new Kit(engine, player, prefs, savePrefs, toast);
 const save = () => song && db.put('songs', { ...song, used: Date.now() }).catch(e => { console.error(e); toast('저장하지 못했습니다. 저장 공간을 확인해 주세요.'); });
 async function wakeLock(on) { try { if (on && !wake) { wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener('release', () => wake = null); } else if (!on && !engine.free) await wake?.release(); } catch {} }
 
@@ -46,17 +48,18 @@ $('#audioFile').onchange = async e => {
 
 // 화면 이동
 async function route() {
-  const id = decodeURIComponent(location.hash.slice(2)); listen.stop(); engine.stopFree(); document.body.classList.remove('wide'); $('#wide').setAttribute('aria-pressed', false);
+  const id = decodeURIComponent(location.hash.slice(2)); listen.stop(); engine.stopFree(); document.body.classList.remove('wide', 'kitting'); $('#wide').setAttribute('aria-pressed', false);
   if (!id) { player.stop(); wakeLock(false); song = null; $('#practice').hidden = true; $('#home').hidden = false; document.title = '드럼 연습'; return home(); }
   const l = lib.find(x => 'yt-' + x.yt === id); let s = await db.get('songs', id); if (!s && l) s = fromLib(l); if (!s) { location.hash = ''; return; }
   song = s; song.accents ??= ACC(song.meter); song.shift ??= 0; loop = {}; taps = []; $('#playErr').hidden = true;
   $('#home').hidden = true; $('#practice').hidden = false; $('#title').textContent = song.title; document.title = song.title + ' 드럼 연습'; $('#fileFace').hidden = song.kind !== 'file';
-  tab('beat'); sheet.load(song.id); apply(); showLoop(); save(); speedLabel();
+  tab('beat'); sheet.load(song.id); kit.load(song, save); apply(); showLoop(); save(); speedLabel();
   player.load(song, song.kind === 'file' ? (await db.get('audio', id))?.blob : null).catch(() => player.on.error('이 기기에 음원 파일이 없습니다. 음원을 다시 추가해 주세요.'));
 }
-const tab = t => { for (const [a, b] of [['beat', '#tabBeat'], ['sheet', '#tabSheet']]) { $('#' + a).hidden = a !== t; $(b).setAttribute('aria-selected', a === t); $(b).tabIndex = a === t ? 0 : -1; } $('#wide').hidden = t !== 'sheet' || !sheet.pages.length; $('#colors').hidden = t !== 'sheet' || !['pen', 'text'].includes(sheet.tool); if (t === 'sheet') sheet.layout(); };
-$('#tabBeat').onclick = () => tab('beat'); $('#tabSheet').onclick = () => tab('sheet');
-$('.tabs').onkeydown = e => { if (!/Arrow(Left|Right)/.test(e.key)) return; const t = $('#beat').hidden ? 'beat' : 'sheet'; tab(t); $(t === 'beat' ? '#tabBeat' : '#tabSheet').focus(); };
+const TABS = [['beat', '#tabBeat'], ['sheet', '#tabSheet'], ['kit', '#tabKit']];
+const tab = t => { document.body.classList.toggle('kitting', t === 'kit'); if (t === 'kit') document.body.classList.remove('wide'); else if (document.fullscreenElement) document.exitFullscreen(); if (t !== 'kit') kit.stopRec(true); for (const [a, b] of TABS) { $('#' + a).hidden = a !== t; $(b).setAttribute('aria-selected', a === t); $(b).tabIndex = a === t ? 0 : -1; } $('#wide').hidden = t !== 'sheet' || !sheet.pages.length; $('#colors').hidden = t !== 'sheet' || !['pen', 'text'].includes(sheet.tool); if (t === 'sheet') sheet.layout(); if (t === 'kit') { engine.unlock(); kit.draw(); } };
+$('#tabBeat').onclick = () => tab('beat'); $('#tabSheet').onclick = () => tab('sheet'); $('#tabKit').onclick = () => tab('kit'); $('#kitExit').onclick = () => tab('beat');
+$('.tabs').onkeydown = e => { if (!/Arrow(Left|Right)/.test(e.key)) return; const i = TABS.findIndex(x => !$('#' + x[0]).hidden), n = TABS[mod(i + (e.key === 'ArrowRight' ? 1 : -1), 3)]; tab(n[0]); $(n[1]).focus(); };
 $('#wide').onclick = () => $('#wide').setAttribute('aria-pressed', document.body.classList.toggle('wide'));
 
 // 박자 상태를 엔진과 화면에 적용
@@ -69,7 +72,7 @@ function apply() {
   $('#sync').innerHTML = song.grid ? S[song.from] || S.set : S[song.from === 'bpm' ? 'bpm' : 0] || '아직 곡과 맞추지 않았습니다. <b>자동으로 맞추기</b>를 누르거나, 곡을 틀고 위의 북을 박자대로 8번 두드려 주세요.';
   [...$('#meter').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === song.meter)); [...$('#div').children].forEach(b => b.setAttribute('aria-pressed', +b.value === song.div));
   $('#acc').replaceChildren(...song.accents.map((v, i) => { const b = el('button', '', i + 1), n = ['끔', '보통', '강하게'][v]; b.type = 'button'; b.dataset.v = v; b.append(el('small', '', ['끔', '보통', '강'][v])); b.ariaLabel = `${i + 1}박 ${n}`; b.onclick = () => { song.accents[i] = [2, 0, 1][v]; apply(); save(); $('#acc').children[i].focus(); }; return b; }));
-  $('#shiftOut').textContent = (song.shift > 0 ? '+' : '') + song.shift + 'ms'; $('#reset').hidden = !song.first; $('#solo').textContent = engine.free ? '메트로놈 멈춤' : '곡 없이 메트로놈만'; $('#vol').value = prefs.vol; $('#click').setAttribute('aria-pressed', engine.click); $('#click').textContent = engine.click ? '클릭 켬' : '클릭 끔';
+  $('#shiftOut').textContent = (song.shift > 0 ? '+' : '') + song.shift + 'ms'; $('#reset').hidden = !song.first; $('#solo').textContent = engine.free ? '메트로놈 멈춤' : '곡 없이 메트로놈만'; $('#vol').value = prefs.vol; $('#dvol').value = prefs.dvol; $('#click').setAttribute('aria-pressed', engine.click); $('#click').textContent = engine.click ? '클릭 켬' : '클릭 끔';
   const n = per(), g = $('#lugs'); g.replaceChildren(); for (let i = 0; i < n; i++) { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), a = i / n * 2 * Math.PI - Math.PI / 2; c.setAttribute('cx', 100 + 80 * Math.cos(a)); c.setAttribute('cy', 100 + 80 * Math.sin(a)); c.setAttribute('r', 8); c.setAttribute('class', 'lug' + (i ? '' : ' first')); g.append(c); } face();
 }
 function setGrid(grid, bar, from) { if (song.grid && !song.first) song.first = { grid: song.grid, bar: song.bar, bpm: song.bpm, from: song.from, barOk: song.barOk }; Object.assign(song, { grid, bar: mod(bar, per()), from, bpm: bpmOf(grid) }); if (engine.free) engine.setFreeBpm(song.bpm); apply(); save(); }
@@ -85,6 +88,7 @@ $('#one').onclick = () => {
 METERS.forEach(m => { const b = el('button', '', m); b.type = 'button'; b.onclick = () => { song.meter = m; song.accents = ACC(m); song.bar = mod(song.bar, per()); apply(); save(); }; $('#meter').append(b); });
 DIVS.forEach(([v, t]) => { const b = el('button', '', t); b.type = 'button'; b.value = v; b.onclick = () => { song.div = v; apply(); save(); }; $('#div').append(b); });
 $('#vol').oninput = e => { prefs.vol = engine.volume = +e.target.value; savePrefs(); };
+$('#dvol').oninput = e => { engine.setDrumVolume(prefs.dvol = +e.target.value); savePrefs(); }; $('#dvol').onchange = () => { engine.unlock(); engine.drum('snare'); };
 for (const [id, d] of [['#early', -10], ['#late', 10]]) $(id).onclick = () => { song.shift += d; apply(); save(); };
 $('#click').onclick = () => { engine.click = !engine.click; engine.flush(); apply(); };
 $('#solo').onclick = () => { engine.unlock(); if (engine.free) engine.stopFree(); else { player.pause(); engine.click = true; engine.startFree(song.bpm); wakeLock(true); } apply(); };
@@ -93,6 +97,7 @@ $('#solo').onclick = () => { engine.unlock(); if (engine.free) engine.stopFree()
 $('#drum').onpointerdown = e => { e.preventDefault(); tapDrum(); };
 $('#drum').onclick = e => { if (e.detail === 0) tapDrum(); };
 function tapDrum() {
+  if (!$('#kit').hidden) return toast('박자는 박자 화면에서 맞출 수 있습니다'); // 드럼을 치다가 빠르기가 바뀌지 않게
   engine.unlock(); const live = player.playing, t = live ? engine.songTime() : performance.now() / 1000;
   if (taps.length && (t - taps.at(-1) > 2.6 || t <= taps.at(-1) || taps.live !== live)) taps = []; taps.live = live; taps.push(t);
   clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = []; face(); }, 2600); engine.muted = live; clearTimeout(tapDrum.m); tapDrum.m = setTimeout(() => { if (!listen.on) { engine.muted = false; engine.flush(); } }, 1200);
